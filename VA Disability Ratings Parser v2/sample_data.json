@@ -1,0 +1,76 @@
+{
+  "data": {
+    "id": "",
+    "type": "evss_rated_disabilities_responses",
+    "attributes": {
+      "individual_ratings": [
+        {
+          "decision": "Service Connected",
+          "effective_date": "2018-03-01",
+          "rating_percentage": 70,
+          "diagnostic_text": "Tinnitus",
+          "diagnostic_type_name": "Tinnitus",
+          "diagnostic_type_code": 6260,
+          "static_ind": true,
+          "related_disability_date": null,
+          "begin_date": null
+        },
+        {
+          "decision": "Service Connected",
+          "effective_date": "2019-06-15",
+          "rating_percentage": 30,
+          "diagnostic_text": "Post Traumatic Stress Disorder (PTSD)",
+          "diagnostic_type_name": "Post Traumatic Stress Disorder",
+          "diagnostic_type_code": 9411,
+          "static_ind": false,
+          "related_disability_date": null,
+          "begin_date": null
+        },
+        {
+          "decision": "Service Connected",
+          "effective_date": "2017-11-20",
+          "rating_percentage": 20,
+          "diagnostic_text": "Limitation of flexion, knee",
+          "diagnostic_type_name": "Knee condition",
+          "diagnostic_type_code": 5260,
+          "static_ind": false,
+          "related_disability_date": null,
+          "begin_date": null
+        },
+        {
+          "decision": "Service Connected",
+          "effective_date": "2020-01-10",
+          "rating_percentage": 10,
+          "diagnostic_text": "Hearing loss, bilateral",
+          "diagnostic_type_name": "Hearing Loss",
+          "diagnostic_type_code": 6100,
+          "static_ind": true,
+          "related_disability_date": null,
+          "begin_date": null
+        },
+        {
+          "decision": "Not Service Connected",
+          "effective_date": "2021-03-05",
+          "rating_percentage": 0,
+          "diagnostic_text": "Hypertension",
+          "diagnostic_type_name": "Hypertension",
+          "diagnostic_type_code": 7101,
+          "static_ind": false,
+          "related_disability_date": null,
+          "begin_date": null
+        },
+        {
+          "decision": "Service Connected",
+          "effective_date": "2019-08-12",
+          "rating_percentage": 10,
+          "diagnostic_text": "Lumbosacral strain",
+          "diagnostic_type_name": "Back condition",
+          "diagnostic_type_code": 5237,
+          "static_ind": false,
+          "related_disability_date": null,
+          "begin_date": null
+        }
+      ]
+    }
+  }
+}
