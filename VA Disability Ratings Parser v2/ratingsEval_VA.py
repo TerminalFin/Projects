@@ -13,7 +13,7 @@ class VAParserApp:
     def __init__(self, root):
         self.root = root
         self.root.title("VA Disability Parser")
-        self.root.geometry("900x600")
+        self.root.geometry("1100x650")  # Increased from 900x600 to 1100x650
 
         self.data = pd.DataFrame()
         self.original_data = pd.DataFrame()
@@ -28,6 +28,9 @@ class VAParserApp:
         self.is_wsl = self.detect_wsl()
 
         self.setup_ui()
+        
+        # Set helpful initial status message
+        self.status["text"] = "Ready - Tip: Double-click any row to view its CFR regulation"
 
     def detect_wsl(self):
         """Detect if running in WSL environment"""
@@ -87,7 +90,7 @@ class VAParserApp:
         static_combo.bind("<<ComboboxSelected>>", self.apply_filters_and_search)
 
         # Data tree view
-        self.tree = ttk.Treeview(self.root, columns=["Decision", "Rating %", "Code", "Condition", "Description", "Static"], 
+        self.tree = ttk.Treeview(self.root, columns=["Date Acq.", "Decision", "Rating %", "Code", "Condition", "Description", "Static"], 
                                 show="headings")
         self.tree.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
@@ -98,14 +101,82 @@ class VAParserApp:
         for col in self.tree["columns"]:
             self.tree.heading(col, text=col, command=lambda c=col: self.sort_by_column(c))
             # Set column widths
-            if col == "Code":
+            if col == "Date Acq.":
+                self.tree.column(col, width=90, minwidth=90)
+            elif col == "Code":
                 self.tree.column(col, width=60, minwidth=60)
             elif col == "Rating %":
                 self.tree.column(col, width=80, minwidth=80)
 
+        # Bind double-click to open CFR link
+        self.tree.bind("<Double-Button-1>", self.on_tree_double_click)
+
         # Status bar
         self.status = ttk.Label(self.root, text="Ready", anchor="w")
         self.status.pack(fill=tk.X, padx=5, pady=(0, 5))
+
+    def on_tree_double_click(self, event):
+        """Handle double-click on tree item to open CFR link"""
+        # Get the selected item
+        selection = self.tree.selection()
+        if not selection:
+            return
+        
+        item = selection[0]
+        values = self.tree.item(item, 'values')
+        
+        # Get the diagnostic code (4th column, index 3 - after Date Acq., Decision, Rating %)
+        if len(values) < 4:
+            return
+        
+        diagnostic_code = values[3]  # Code column (now at index 3)
+        
+        # Skip if no code
+        if not diagnostic_code or diagnostic_code == "N/A" or diagnostic_code == "":
+            messagebox.showinfo("No Diagnostic Code", 
+                "This disability does not have a diagnostic code to look up.",
+                parent=self.root)
+            return
+        
+        try:
+            # Clean the code (remove any non-numeric characters)
+            code = ''.join(filter(str.isdigit, str(diagnostic_code)))
+            
+            if not code:
+                messagebox.showinfo("Invalid Code", 
+                    "Could not extract a valid diagnostic code.",
+                    parent=self.root)
+                return
+            
+            # Build the CFR URL with text fragment
+            cfr_url = f"https://www.ecfr.gov/current/title-38/chapter-I/part-4/subpart-B#:~:text={code}"
+            
+            # Check browser compatibility and inform user
+            import platform
+            system = platform.system()
+            
+            # Open the URL
+            webbrowser.open(cfr_url)
+            
+            # Show helpful message
+            condition = values[4] if len(values) > 4 else "disability"  # Condition is now at index 4
+            message = (
+                f"Opening CFR for diagnostic code {code}\n"
+                f"({condition})\n\n"
+                f"The page will highlight the code on supported browsers\n"
+                f"(Chrome, Edge, Safari).\n\n"
+                f"Note: Firefox doesn't support text highlighting yet."
+            )
+            
+            self.status["text"] = f"Opened CFR for code {code}"
+            
+            # Optional: Show confirmation dialog (commented out to avoid interruption)
+            # messagebox.showinfo("CFR Link Opened", message, parent=self.root)
+            
+        except Exception as e:
+            messagebox.showerror("Error", 
+                f"Could not open CFR link:\n{e}",
+                parent=self.root)
 
     def calculate_combined_rating(self):
         """Calculate combined VA disability rating using VA Math"""
@@ -198,7 +269,7 @@ class VAParserApp:
         # Create dialog
         dialog = tk.Toplevel(self.root)
         dialog.title("VA Disability Rating Calculation")
-        dialog.geometry("900x600")
+        dialog.geometry("900x650")  # Increased height from 600 to 650
         dialog.transient(self.root)
         
         # Main frame with scrollbar
@@ -219,7 +290,12 @@ class VAParserApp:
         text_widget.pack(fill=tk.BOTH, expand=True)
         
         # Build the explanation
-        explanation = "VA DISABILITY RATING CALCULATION\n"
+        # TASK 3: Add total VA rating at the top
+        explanation = "=" * 80 + "\n"
+        explanation += f"YOUR COMBINED VA DISABILITY RATING: {final_rating}%\n"
+        explanation += "=" * 80 + "\n\n"
+        
+        explanation += "VA DISABILITY RATING CALCULATION\n"
         explanation += "=" * 80 + "\n\n"
         
         explanation += "How VA Math Works:\n"
@@ -268,9 +344,276 @@ class VAParserApp:
         text_widget.insert("1.0", explanation)
         text_widget.config(state=tk.DISABLED)
         
-        # Close button
-        close_btn = ttk.Button(main_frame, text="Close", command=dialog.destroy)
-        close_btn.pack(pady=(10, 0))
+        # Store the explanation text for export
+        self.va_math_explanation = explanation
+        
+        # TASK 2: Add button frame with Export and Close buttons
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(pady=(10, 0))
+        
+        export_btn = ttk.Button(button_frame, text="Export", command=lambda: self.export_va_math(explanation, final_rating))
+        export_btn.pack(side=tk.LEFT, padx=(0, 10))
+        
+        close_btn = ttk.Button(button_frame, text="Close", command=dialog.destroy)
+        close_btn.pack(side=tk.LEFT)
+
+    def export_va_math(self, explanation_text, final_rating):
+        """Export VA Math calculation to file"""
+        # Ask user for export format
+        prompt_text = (
+            "Select export format by number:\n"
+            "1 - TXT (Plain Text)\n"
+            "2 - MD (Markdown)\n"
+            "3 - PDF"
+        )
+        choice = simpledialog.askstring("Export VA Math", prompt_text, parent=self.root)
+        
+        if not choice:
+            return
+        
+        choice = choice.strip()
+        
+        if choice == "1":
+            self.export_va_math_txt(explanation_text, final_rating)
+        elif choice == "2":
+            self.export_va_math_md(explanation_text, final_rating)
+        elif choice == "3":
+            self.export_va_math_pdf(explanation_text, final_rating)
+        else:
+            messagebox.showerror("Invalid Choice", 
+                "Please enter 1, 2, or 3.",
+                parent=self.root)
+    
+    def export_va_math_txt(self, explanation_text, final_rating):
+        """Export VA Math to plain text file"""
+        from datetime import datetime
+        
+        # Suggest filename with rating and date
+        date_str = datetime.now().strftime("%Y-%m-%d")
+        suggested_name = f"VA_Rating_{final_rating}percent_{date_str}.txt"
+        
+        path = filedialog.asksaveasfilename(
+            defaultextension=".txt",
+            initialfile=suggested_name,
+            filetypes=[("Text files", "*.txt"), ("All files", "*.*")]
+        )
+        
+        if not path:
+            return
+        
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(explanation_text)
+            
+            messagebox.showinfo("Export Successful", 
+                f"VA Math calculation exported to:\n{path}",
+                parent=self.root)
+        except Exception as e:
+            messagebox.showerror("Export Error", 
+                f"Failed to export:\n{e}",
+                parent=self.root)
+    
+    def export_va_math_md(self, explanation_text, final_rating):
+        """Export VA Math to Markdown file"""
+        from datetime import datetime
+        
+        # Suggest filename with rating and date
+        date_str = datetime.now().strftime("%Y-%m-%d")
+        suggested_name = f"VA_Rating_{final_rating}percent_{date_str}.md"
+        
+        path = filedialog.asksaveasfilename(
+            defaultextension=".md",
+            initialfile=suggested_name,
+            filetypes=[("Markdown files", "*.md"), ("All files", "*.*")]
+        )
+        
+        if not path:
+            return
+        
+        try:
+            # Convert plain text to markdown-enhanced format
+            md_content = "# VA Disability Rating Calculation\n\n"
+            md_content += f"**Your Combined VA Rating: {final_rating}%**\n\n"
+            md_content += "---\n\n"
+            
+            # Add the rest of the explanation with some markdown formatting
+            lines = explanation_text.split('\n')
+            skip_first_banner = True
+            
+            for line in lines:
+                # Skip the first rating banner since we added it at top
+                if skip_first_banner and "YOUR COMBINED VA DISABILITY RATING" in line:
+                    continue
+                if skip_first_banner and line.strip() == "=" * 80:
+                    skip_first_banner = False
+                    continue
+                
+                # Convert section headers
+                if line.startswith("How VA Math Works:") or line.startswith("Step-by-Step Calculation:") or line.startswith("Summary Table:"):
+                    md_content += f"\n## {line.strip()}\n\n"
+                elif line.strip() == "=" * 80:
+                    md_content += "\n---\n\n"
+                elif line.strip() == "-" * 80:
+                    md_content += "\n"
+                else:
+                    md_content += line + "\n"
+            
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(md_content)
+            
+            messagebox.showinfo("Export Successful", 
+                f"VA Math calculation exported to:\n{path}\n\n"
+                f"Markdown files can be opened in:\n"
+                f"• Any text editor\n"
+                f"• GitHub/GitLab\n"
+                f"• Notion, Obsidian, etc.",
+                parent=self.root)
+        except Exception as e:
+            messagebox.showerror("Export Error", 
+                f"Failed to export:\n{e}",
+                parent=self.root)
+
+    def export_va_math_pdf(self, explanation_text, final_rating):
+        """Export VA Math to PDF file"""
+        from datetime import datetime
+        
+        # Check if reportlab is available
+        try:
+            from reportlab.lib.pagesizes import letter
+            from reportlab.lib import colors
+            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+            from reportlab.lib.units import inch
+            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Preformatted
+            from reportlab.lib.enums import TA_CENTER
+        except ImportError:
+            messagebox.showerror("PDF Export Error",
+                "PDF export requires the 'reportlab' library.\n\n"
+                "Install it with:\n"
+                "pip install reportlab\n\n"
+                "Then restart the application.",
+                parent=self.root)
+            return
+        
+        # Suggest filename with rating and date
+        date_str = datetime.now().strftime("%Y-%m-%d")
+        suggested_name = f"VA_Rating_{final_rating}percent_{date_str}.pdf"
+        
+        path = filedialog.asksaveasfilename(
+            defaultextension=".pdf",
+            initialfile=suggested_name,
+            filetypes=[("PDF files", "*.pdf"), ("All files", "*.*")]
+        )
+        
+        if not path:
+            return
+        
+        try:
+            # Create PDF document
+            doc = SimpleDocTemplate(path, pagesize=letter,
+                                   rightMargin=50, leftMargin=50,
+                                   topMargin=50, bottomMargin=50)
+            
+            # Container for the 'Flowable' objects
+            elements = []
+            
+            # Define styles
+            styles = getSampleStyleSheet()
+            title_style = ParagraphStyle(
+                'CustomTitle',
+                parent=styles['Heading1'],
+                fontSize=18,
+                textColor=colors.HexColor('#003366'),
+                spaceAfter=30,
+                alignment=TA_CENTER,
+                fontName='Helvetica-Bold'
+            )
+            
+            header_style = ParagraphStyle(
+                'CustomHeader',
+                parent=styles['Heading2'],
+                fontSize=14,
+                textColor=colors.HexColor('#003366'),
+                spaceAfter=12,
+                spaceBefore=12,
+                fontName='Helvetica-Bold'
+            )
+            
+            # Add title
+            title = Paragraph("VA Disability Rating Calculation", title_style)
+            elements.append(title)
+            
+            # Add prominent rating
+            rating_style = ParagraphStyle(
+                'RatingStyle',
+                parent=styles['Normal'],
+                fontSize=16,
+                textColor=colors.HexColor('#006600'),
+                spaceAfter=20,
+                alignment=TA_CENTER,
+                fontName='Helvetica-Bold'
+            )
+            rating_para = Paragraph(f"YOUR COMBINED VA DISABILITY RATING: {final_rating}%", rating_style)
+            elements.append(rating_para)
+            elements.append(Spacer(1, 0.3*inch))
+            
+            # Add date
+            date_para = Paragraph(f"<b>Generated:</b> {datetime.now().strftime('%B %d, %Y at %I:%M %p')}", 
+                                 styles['Normal'])
+            elements.append(date_para)
+            elements.append(Spacer(1, 0.3*inch))
+            
+            # Add the explanation text as preformatted text to preserve formatting
+            # Split into sections for better formatting
+            lines = explanation_text.split('\n')
+            current_section = []
+            
+            for line in lines:
+                # Check if this is a section header
+                if (line.startswith("How VA Math Works:") or 
+                    line.startswith("Step-by-Step Calculation:") or 
+                    line.startswith("Summary Table:")):
+                    # Add previous section if any
+                    if current_section:
+                        text = '\n'.join(current_section)
+                        if text.strip():
+                            pre = Preformatted(text, styles['Code'], maxLineLength=80)
+                            elements.append(pre)
+                            elements.append(Spacer(1, 0.1*inch))
+                        current_section = []
+                    
+                    # Add header
+                    header = Paragraph(line, header_style)
+                    elements.append(header)
+                elif line.strip() == "=" * 80 or line.strip() == "-" * 80:
+                    # Skip separator lines, we'll use spacing instead
+                    if current_section:
+                        text = '\n'.join(current_section)
+                        if text.strip():
+                            pre = Preformatted(text, styles['Code'], maxLineLength=80)
+                            elements.append(pre)
+                            elements.append(Spacer(1, 0.2*inch))
+                        current_section = []
+                else:
+                    current_section.append(line)
+            
+            # Add any remaining content
+            if current_section:
+                text = '\n'.join(current_section)
+                if text.strip():
+                    pre = Preformatted(text, styles['Code'], maxLineLength=80)
+                    elements.append(pre)
+            
+            # Build PDF
+            doc.build(elements)
+            
+            messagebox.showinfo("Export Successful",
+                f"VA Math calculation exported to:\n{path}",
+                parent=self.root)
+        
+        except Exception as e:
+            messagebox.showerror("Export Error",
+                f"Failed to export PDF:\n{e}",
+                parent=self.root)
 
     def update_rating_display(self):
         """Update the total rating display"""
@@ -542,6 +885,7 @@ class VAParserApp:
         
         df = pd.DataFrame([
             {
+                "Date Acq.": r.get("effective_date"),
                 "Decision": r.get("decision"),
                 "Rating %": r.get("rating_percentage"),
                 "Code": r.get("diagnostic_type_code"),
@@ -552,6 +896,8 @@ class VAParserApp:
             for r in ratings
         ])
         
+        # Format the date column (convert from YYYY-MM-DD to MM/DD/YYYY or just show as is)
+        df["Date Acq."] = df["Date Acq."].apply(lambda x: x if pd.notna(x) else "N/A")
         df["Rating %"] = df["Rating %"].fillna("N/A")
         df["Code"] = df["Code"].fillna("N/A")
         
@@ -581,7 +927,8 @@ class VAParserApp:
             f"Successfully loaded {total_count} disability ratings\n\n"
             f"Service Connected: {service_connected}\n"
             f"Not Service Connected: {total_count - service_connected}\n\n"
-            f"Combined VA Rating: {rating_text}",
+            f"Combined VA Rating: {rating_text}\n\n"
+            f"Tip: Double-click any row to view its CFR regulation",
             parent=self.root)
 
     def display_data(self, df, default_sort=False):
@@ -669,7 +1016,8 @@ class VAParserApp:
             "1 - CSV\n"
             "2 - TXT (tab-separated)\n"
             "3 - Markdown\n"
-            "4 - XLSX (Excel)"
+            "4 - XLSX (Excel)\n"
+            "5 - PDF"
         )
         choice = simpledialog.askstring("Export Format", prompt_text, parent=self.root)
         if not choice:
@@ -684,8 +1032,10 @@ class VAParserApp:
             self.export_md()
         elif choice == "4":
             self.export_xlsx()
+        elif choice == "5":
+            self.export_pdf()
         else:
-            messagebox.showerror("Export", "Invalid choice. Please enter 1, 2, 3, or 4.", parent=self.root)
+            messagebox.showerror("Export", "Invalid choice. Please enter 1, 2, 3, 4, or 5.", parent=self.root)
 
     def export_csv(self):
         """Export to CSV"""
@@ -732,6 +1082,140 @@ class VAParserApp:
             messagebox.showinfo("Export", f"Excel file exported to:\n{path}", parent=self.root)
         except Exception as e:
             messagebox.showerror("Export Error", f"Failed to export Excel file:\n{e}", parent=self.root)
+
+    def export_pdf(self):
+        """Export to PDF file"""
+        from datetime import datetime
+        
+        # Check if reportlab is available
+        try:
+            from reportlab.lib.pagesizes import letter, landscape
+            from reportlab.lib import colors
+            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+            from reportlab.lib.units import inch
+            from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+            from reportlab.lib.enums import TA_CENTER, TA_LEFT
+        except ImportError:
+            messagebox.showerror("PDF Export Error",
+                "PDF export requires the 'reportlab' library.\n\n"
+                "Install it with:\n"
+                "pip install reportlab\n\n"
+                "Then restart the application.",
+                parent=self.root)
+            return
+        
+        # Suggest filename with date
+        date_str = datetime.now().strftime("%Y-%m-%d")
+        suggested_name = f"VA_Disabilities_{date_str}.pdf"
+        
+        path = filedialog.asksaveasfilename(
+            defaultextension=".pdf",
+            initialfile=suggested_name,
+            filetypes=[("PDF files", "*.pdf"), ("All files", "*.*")]
+        )
+        
+        if not path:
+            return
+        
+        try:
+            # Create PDF document
+            doc = SimpleDocTemplate(path, pagesize=landscape(letter),
+                                   rightMargin=30, leftMargin=30,
+                                   topMargin=30, bottomMargin=30)
+            
+            # Container for the 'Flowable' objects
+            elements = []
+            
+            # Define styles
+            styles = getSampleStyleSheet()
+            title_style = ParagraphStyle(
+                'CustomTitle',
+                parent=styles['Heading1'],
+                fontSize=16,
+                textColor=colors.HexColor('#003366'),
+                spaceAfter=30,
+                alignment=TA_CENTER
+            )
+            
+            # Add title
+            title = Paragraph("VA Disability Ratings Report", title_style)
+            elements.append(title)
+            
+            # Add metadata
+            meta_style = styles['Normal']
+            date_para = Paragraph(f"<b>Generated:</b> {datetime.now().strftime('%B %d, %Y at %I:%M %p')}", meta_style)
+            elements.append(date_para)
+            elements.append(Spacer(1, 0.2*inch))
+            
+            # Add summary
+            total_count = len(self.filtered_data)
+            service_connected = len(self.filtered_data[self.filtered_data["Decision"] == "Service Connected"])
+            final_rating, _ = self.calculate_combined_rating()
+            rating_text = f"{final_rating}%" if final_rating is not None else "N/A"
+            
+            summary = f"<b>Total Disabilities:</b> {total_count} | "
+            summary += f"<b>Service Connected:</b> {service_connected} | "
+            summary += f"<b>Combined Rating:</b> {rating_text}"
+            summary_para = Paragraph(summary, meta_style)
+            elements.append(summary_para)
+            elements.append(Spacer(1, 0.3*inch))
+            
+            # Sort data by Service Connected first, then by Rating % descending
+            sorted_data = self.custom_default_sort(self.filtered_data.copy())
+            
+            # Prepare table data
+            data = [["Date Acq.", "Decision", "Rating %", "Code", "Condition", "Description", "Static"]]
+            
+            for _, row in sorted_data.iterrows():
+                data.append([
+                    str(row["Date Acq."])[:10],  # Truncate date
+                    str(row["Decision"])[:20],  # Truncate long text
+                    str(row["Rating %"]),
+                    str(row["Code"]),
+                    str(row["Condition"])[:30],  # Truncate
+                    str(row["Description"])[:50],  # Truncate
+                    str(row["Static"])
+                ])
+            
+            # Create table
+            table = Table(data, repeatRows=1)
+            
+            # Style the table
+            table.setStyle(TableStyle([
+                # Header row
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#003366')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+                ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (-1, 0), 10),
+                ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+                
+                # Data rows
+                ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+                ('FONTSIZE', (0, 1), (-1, -1), 8),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F0F0F0')]),
+                ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                ('LEFTPADDING', (0, 0), (-1, -1), 6),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+                ('TOPPADDING', (0, 1), (-1, -1), 6),
+                ('BOTTOMPADDING', (0, 1), (-1, -1), 6),
+            ]))
+            
+            elements.append(table)
+            
+            # Build PDF
+            doc.build(elements)
+            
+            messagebox.showinfo("Export Successful",
+                f"PDF exported to:\n{path}\n\n"
+                f"Total records: {total_count}",
+                parent=self.root)
+        
+        except Exception as e:
+            messagebox.showerror("Export Error",
+                f"Failed to export PDF:\n{e}",
+                parent=self.root)
 
     def reset_sort(self):
         """Reset to default sort"""
