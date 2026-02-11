@@ -10,56 +10,6 @@ A streamlined, cross-platform tool to view and analyze your VA disability rating
 - 📊 **Sort** - Click any column to sort, default sorts Service Connected first
 - 🧮 **VA Math Calculator** - See exactly how your combined rating is calculated
 - 💾 **Export** - Save to CSV, TXT, Markdown, or Excel formats
-- 🖥️ **Cross-Platform** - Works everywhere Python runs
-
-## 🚀 Quick Start
-
-### Installation
-
-#### All Platforms (Windows, Linux, macOS, WSL2)
-
-**Step 1: Install System Packages**
-
-- **Debian/Ubuntu/WSL2:**
-  ```bash
-  sudo apt update
-  sudo apt install python3-tk python3-pip
-  ```
-
-- **macOS:**
-  ```bash
-  # Python 3 from python.org includes Tkinter
-  # Or via Homebrew:
-  brew install python-tk
-  ```
-
-- **Windows:**
-  ```powershell
-  # Python from python.org includes Tkinter
-  # No additional system packages needed
-  ```
-
-**Step 2: Install Python Packages**
-
-```bash
-pip install -r requirements_simple.txt
-```
-
-Or install individually:
-```bash
-pip install pandas openpyxl tabulate
-```
-
-**Step 3: Run the Application**
-
-```bash
-python3 ratingsEval_GUI_simple.py
-```
-
-On Windows you can also use:
-```powershell
-python ratingsEval_GUI_simple.py
-```
 
 ## 📖 How to Use
 
@@ -135,87 +85,6 @@ The VA doesn't simply add disability percentages together. Instead, they use a s
 3. Choose save location
 4. Done!
 
-## 🔧 Troubleshooting
-
-### GUI Doesn't Open
-
-**Debian/Ubuntu/WSL2:**
-```bash
-sudo apt install python3-tk
-```
-
-**macOS:**
-- Make sure Python was installed from python.org or Homebrew
-- Tkinter should be included
-
-**Windows:**
-- Reinstall Python from python.org
-- Make sure "tcl/tk and IDLE" is checked during installation
-
-### Browser Doesn't Open
-
-The app uses Python's `webbrowser` module which should work automatically. If it doesn't open:
-
-1. Manually navigate to: `https://api.va.gov/v0/rated_disabilities`
-2. Follow the same steps (log in, copy JSON, paste in app)
-
-### "No module named 'pandas'" (or openpyxl, tabulate)
-
-```bash
-pip install pandas openpyxl tabulate
-```
-
-Or:
-```bash
-pip install -r requirements_simple.txt
-```
-
-### Can't Find Windows Downloads in WSL2
-
-The path is usually:
-```
-/mnt/c/Users/YourUsername/Downloads
-```
-
-Replace `YourUsername` with your actual Windows username.
-
-### JSON Parse Error
-
-Make sure you copied **ALL** the text from the browser:
-- The JSON should start with `{` and end with `}`
-- Use Select All (Ctrl+A) to ensure you got everything
-- Don't copy any browser chrome or extra text
-
-### Export to Excel Fails
-
-Make sure openpyxl is installed:
-```bash
-pip install openpyxl
-```
-
-## 🖥️ Platform-Specific Notes
-
-### Windows
-- Works with Python 3.6+
-- Opens default browser (usually Edge or Chrome)
-- File paths use backslashes: `C:\Users\Name\file.json`
-
-### Linux
-- Works with Python 3.6+
-- Opens default browser (Firefox, Chrome, etc.)
-- Requires `python3-tk` package
-
-### macOS
-- Works with Python 3.6+
-- Opens default browser (Safari, Chrome, etc.)
-- Tkinter included with official Python.org installer
-
-### WSL2
-- Opens Windows browser automatically (this is correct!)
-- Can access Windows files at `/mnt/c/`
-- Use **📁 Windows Downloads** button for quick access
-- Requires WSLg (Windows 11 or recent Windows 10) for GUI
-
 ## 📝 What Gets Loaded
 
 The app displays:
@@ -236,33 +105,14 @@ The app displays:
 
 ## ❓ FAQ
 
-**Q: Do I need to install Chrome or Chromium?**  
-A: No! This version doesn't use Selenium. It just opens your default browser.
-
 **Q: Can I use Firefox/Edge/Safari?**  
 A: Yes! Any browser works since you're just copying and pasting.
 
 **Q: Does this work offline?**  
 A: Yes, if you've saved the JSON file. The "Load from VA.gov" option requires internet to log in.
 
-**Q: How often should I refresh my data?**  
-A: Whenever you want current data. VA disability ratings don't change frequently.
-
 **Q: Can I share my exported files?**  
 A: The exports contain your personal disability information. Share carefully!
-
-**Q: Will this work on Raspberry Pi?**  
-A: Yes! As long as you can install Python 3 and Tkinter.
-
-## 🆘 Getting Help
-
-If you encounter issues:
-
-1. Check the Troubleshooting section above
-2. Make sure you have the latest version of the script
-3. Verify Python 3.6+ is installed: `python3 --version`
-4. Verify Tkinter works: `python3 -c "import tkinter"`
-5. Verify pandas works: `python3 -c "import pandas"`
 
 ## 📄 License
 
